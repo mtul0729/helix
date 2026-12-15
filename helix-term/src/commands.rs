@@ -7274,7 +7274,7 @@ fn lsp_or_syntax_workspace_symbol_picker(cx: &mut Context) {
 
 #[cfg(test)]
 mod tests {
-    use super::{jump_label_overlays, Overlay, Range, Rope};
+    use super::{jump_label_overlays, Range, Rope};
 
     fn rendered_label_overlays(text: &str, label: [char; 2]) -> Vec<(usize, String)> {
         let text = Rope::from_str(text);
