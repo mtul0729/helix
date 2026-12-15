@@ -365,7 +365,8 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
             None,
             ui::completers::none,
             |_editor: &mut Context, _pattern: &str, _event: PromptEvent| {},
-        );
+        )
+        .with_input_context(helix_view::input::InputContext::Picker);
 
         let widths = columns
             .iter()
@@ -1024,6 +1025,10 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
 }
 
 impl<I: 'static + Send + Sync, D: 'static + Send + Sync> Component for Picker<I, D> {
+    fn input_context(&self) -> Option<helix_view::input::InputContext> {
+        Some(helix_view::input::InputContext::Picker)
+    }
+
     fn render(&mut self, area: Rect, surface: &mut Surface, cx: &mut Context) {
         // +---------+ +---------+
         // |prompt   | |preview  |

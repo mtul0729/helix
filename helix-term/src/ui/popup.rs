@@ -259,6 +259,10 @@ impl<T: Component> Popup<T> {
 }
 
 impl<T: Component> Component for Popup<T> {
+    fn input_context(&self) -> Option<helix_view::input::InputContext> {
+        self.contents.input_context()
+    }
+
     fn handle_event(&mut self, event: &Event, cx: &mut Context) -> EventResult {
         let key = match event {
             Event::Key(event) => *event,

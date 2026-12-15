@@ -2383,10 +2383,11 @@ fn searcher(cx: &mut Context, direction: Direction) {
     // TODO: could probably share with select_on_matches?
     let completions = search_completions(cx, Some(reg));
 
-    ui::regex_prompt(
+    ui::regex_prompt_with_context(
         cx,
         "search:".into(),
         Some(reg),
+        helix_view::input::InputContext::Search,
         move |_editor: &Editor, input: &str| {
             completions
                 .iter()

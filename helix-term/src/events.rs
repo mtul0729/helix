@@ -5,6 +5,7 @@ use helix_view::events::{
     DocumentFocusLost, DocumentSaved, LanguageServerExited, LanguageServerInitialized,
     SelectionDidChange,
 };
+use helix_view::input::InputContext;
 
 use crate::commands;
 use crate::keymap::MappableCommand;
@@ -15,6 +16,11 @@ events! {
     PostCommand<'a, 'cx> { command: & 'a MappableCommand, cx: &'a mut commands::Context<'cx> }
     TerminalFocusGained<'a, 'cx> { cx: &'a mut commands::Context<'cx> }
     TerminalFocusLost<'a, 'cx> { cx: &'a mut commands::Context<'cx> }
+    InputContextChanged<'a, 'cx> {
+        old_context: InputContext,
+        new_context: InputContext,
+        cx: &'a mut commands::Context<'cx>
+    }
 }
 
 pub fn register() {
@@ -23,6 +29,7 @@ pub fn register() {
     register_event::<PostCommand>();
     register_event::<TerminalFocusGained>();
     register_event::<TerminalFocusLost>();
+    register_event::<InputContextChanged>();
     register_event::<DocumentDidOpen>();
     register_event::<DocumentDidChange>();
     register_event::<DocumentDidClose>();

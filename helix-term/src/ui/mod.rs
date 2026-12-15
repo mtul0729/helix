@@ -38,6 +38,8 @@ use tui::text::{Span, Spans};
 use std::path::Path;
 use std::{error::Error, path::PathBuf};
 
+use helix_view::input::InputContext;
+
 struct Utf8PathBuf {
     path: String,
     is_dir: bool,
@@ -83,10 +85,29 @@ pub fn regex_prompt(
     completion_fn: impl FnMut(&Editor, &str) -> Vec<prompt::Completion> + 'static,
     fun: impl Fn(&mut crate::compositor::Context, rope::Regex, PromptEvent) + 'static,
 ) {
+    regex_prompt_with_context(
+        cx,
+        prompt,
+        history_register,
+        InputContext::Text,
+        completion_fn,
+        fun,
+    );
+}
+
+pub fn regex_prompt_with_context(
+    cx: &mut crate::commands::Context,
+    prompt: std::borrow::Cow<'static, str>,
+    history_register: Option<char>,
+    input_context: InputContext,
+    completion_fn: impl FnMut(&Editor, &str) -> Vec<prompt::Completion> + 'static,
+    fun: impl Fn(&mut crate::compositor::Context, rope::Regex, PromptEvent) + 'static,
+) {
     raw_regex_prompt(
         cx,
         prompt,
         history_register,
+        input_context,
         completion_fn,
         move |cx, regex, _, event| fun(cx, regex, event),
     );
@@ -95,6 +116,7 @@ pub fn raw_regex_prompt(
     cx: &mut crate::commands::Context,
     prompt: std::borrow::Cow<'static, str>,
     history_register: Option<char>,
+    input_context: InputContext,
     completion_fn: impl FnMut(&Editor, &str) -> Vec<prompt::Completion> + 'static,
     fun: impl Fn(&mut crate::compositor::Context, rope::Regex, &str, PromptEvent) + 'static,
 ) {
@@ -188,6 +210,7 @@ pub fn raw_regex_prompt(
             }
         },
     )
+    .with_input_context(input_context)
     .with_language("regex", std::sync::Arc::clone(&cx.editor.syn_loader));
     // Calculate initial completion
     prompt.recalculate_completion(cx.editor);

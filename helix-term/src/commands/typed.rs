@@ -4237,7 +4237,8 @@ pub(super) fn command_mode(cx: &mut Context) {
                 cx.editor.set_error(err.to_string());
             }
         },
-    );
+    )
+    .with_input_context(helix_view::input::InputContext::Command);
     prompt.doc_fn = Box::new(command_line_doc);
 
     // Calculate initial completion

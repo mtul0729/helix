@@ -78,7 +78,10 @@ use crate::{
     commands::{insert, TYPABLE_COMMAND_LIST},
     compositor::{self, Component, Compositor},
     config::Config,
-    events::{OnModeSwitch, PostCommand, PostInsertChar, TerminalFocusGained, TerminalFocusLost},
+    events::{
+        InputContextChanged, OnModeSwitch, PostCommand, PostInsertChar, TerminalFocusGained,
+        TerminalFocusLost,
+    },
     job::{self, Callback, Jobs},
     keymap::{self, merge_keys, KeyTrie, KeymapResult, MappableCommand},
     ui::{self, picker::PathOrId, PickerColumn, Popup, Prompt, PromptEvent},
@@ -1453,6 +1456,7 @@ fn load_editor_api(engine: &mut Engine, generate_sources: bool) {
     module
         .register_fn_with_ctx(CTX, "editor-focus", cx_current_focus)
         .register_fn_with_ctx(CTX, "editor-mode", cx_get_mode)
+        .register_fn_with_ctx(CTX, "editor-input-context", cx_get_input_context)
         .register_fn_with_ctx(CTX, "cx->themes", get_themes)
         .register_fn_with_ctx(CTX, "editor-count", |cx: &mut Context| {
             cx.editor.count.map(|x| x.get()).unwrap_or(1)
@@ -3455,6 +3459,7 @@ fn register_hook(event_kind: String, callback_fn: SteelVal) -> steel::UnRecovera
         "post-command" => register_post_command(generation, rooted),
         "terminal-focus-gained" => register_terminal_focus_gained(generation, rooted),
         "terminal-focus-lost" => register_terminal_focus_lost(generation, rooted),
+        "input-context-changed" => register_input_context_changed(generation, rooted),
         "document-focus-lost" => register_document_focus_lost(generation, rooted),
         "selection-did-change" => register_selection_did_change(generation, rooted),
         "document-opened" => register_document_opened(generation, rooted),
@@ -3703,6 +3708,27 @@ fn register_terminal_focus_lost(
 ) -> steel::UnRecoverableResult {
     register_hook!(move |event: &mut TerminalFocusLost<'_, '_>| {
         generation_call_with_args(generation, event.cx, rooted.value().clone(), &mut []);
+        Ok(())
+    });
+
+    Ok(SteelVal::Void).into()
+}
+
+fn register_input_context_changed(
+    generation: usize,
+    rooted: RootedSteelVal,
+) -> steel::UnRecoverableResult {
+    register_hook!(move |event: &mut InputContextChanged<'_, '_>| {
+        generation_call_with_args(
+            generation,
+            event.cx,
+            rooted.value().clone(),
+            &mut [
+                SteelVal::StringV(event.old_context.as_str().into()),
+                SteelVal::StringV(event.new_context.as_str().into()),
+            ],
+        );
+
         Ok(())
     });
 
@@ -4975,6 +5001,10 @@ fn cx_switch_action(cx: &mut Context, doc_id: DocumentId, action: Action) {
 
 fn cx_get_mode(cx: &mut Context) -> Mode {
     cx.editor.mode
+}
+
+fn cx_get_input_context(cx: &mut Context) -> SteelVal {
+    SteelVal::StringV(cx.editor.input_context.as_str().into())
 }
 
 fn string_to_mode(_: &mut Context, value: SteelString) -> Option<Mode> {

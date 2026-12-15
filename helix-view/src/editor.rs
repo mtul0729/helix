@@ -8,7 +8,7 @@ use crate::{
     graphics::{CursorKind, Rect},
     handlers::Handlers,
     info::Info,
-    input::KeyEvent,
+    input::{InputContext, KeyEvent},
     register::Registers,
     theme::{self, Theme},
     tree::{self, Tree},
@@ -1331,6 +1331,8 @@ type Diagnostics = BTreeMap<Uri, Vec<(lsp::Diagnostic, DiagnosticProvider)>>;
 pub struct Editor {
     /// Current editing mode.
     pub mode: Mode,
+    /// The current semantic text input context, including prompts and overlays.
+    pub input_context: InputContext,
     pub tree: Tree,
     pub next_document_id: DocumentId,
     pub documents: BTreeMap<DocumentId, Document>,
@@ -1497,6 +1499,7 @@ impl Editor {
 
         Self {
             mode: Mode::Normal,
+            input_context: InputContext::Normal,
             tree: Tree::new(area),
             next_document_id: DocumentId::default(),
             documents: BTreeMap::new(),

@@ -337,6 +337,8 @@ impl Application {
                 return false;
             }
 
+            self.sync_input_context();
+
             use futures_util::StreamExt;
 
             tokio::select! {
@@ -398,6 +400,50 @@ impl Application {
             #[cfg(feature = "integration")]
             {
                 self.editor.reset_idle_timer();
+            }
+        }
+    }
+
+    fn sync_input_context(&mut self) {
+        loop {
+            let layer_context = self.compositor.input_context();
+            let new_context = layer_context.unwrap_or_else(|| self.editor.mode.into());
+            let old_context = self.editor.input_context;
+
+            if old_context == new_context {
+                break;
+            }
+
+            self.editor.input_context = new_context;
+            helix_event::request_redraw();
+            let callbacks = {
+                let mut cx = crate::commands::Context {
+                    register: None,
+                    count: None,
+                    editor: &mut self.editor,
+                    callback: Vec::new(),
+                    on_next_key_callback: None,
+                    jobs: &mut self.jobs,
+                };
+                helix_event::dispatch(crate::events::InputContextChanged {
+                    old_context,
+                    new_context,
+                    cx: &mut cx,
+                });
+                cx.callback
+            };
+
+            if callbacks.is_empty() {
+                break;
+            }
+
+            let mut cx = crate::compositor::Context {
+                editor: &mut self.editor,
+                jobs: &mut self.jobs,
+                scroll: None,
+            };
+            for callback in callbacks {
+                callback(&mut self.compositor, &mut cx);
             }
         }
     }

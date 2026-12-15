@@ -58,6 +58,14 @@ pub trait Component: Any + AnyComponent {
         (None, CursorKind::Hidden)
     }
 
+    /// The text input context exposed by this layer, if it accepts text input.
+    ///
+    /// Overlays which only affect how a focused input is presented leave this
+    /// as `None`, so the context remains available from the layer underneath.
+    fn input_context(&self) -> Option<helix_view::input::InputContext> {
+        None
+    }
+
     /// May be used by the parent component to compute the child area.
     /// viewport is the maximum allowed area, and the child should stay within those bounds.
     ///
@@ -220,6 +228,13 @@ impl Compositor {
         self.layers
             .iter()
             .any(|component| component.type_name() == type_name)
+    }
+
+    pub fn input_context(&self) -> Option<helix_view::input::InputContext> {
+        self.layers
+            .iter()
+            .rev()
+            .find_map(|component| component.input_context())
     }
 
     pub fn find<T: 'static>(&mut self) -> Option<&mut T> {

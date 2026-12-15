@@ -6,6 +6,41 @@ use std::fmt;
 
 pub use crate::keyboard::{KeyCode, KeyModifiers, MediaKeyCode, ModifierKeyCode};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputContext {
+    Normal,
+    Select,
+    Insert,
+    Search,
+    Command,
+    Picker,
+    Text,
+}
+
+impl InputContext {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Select => "select",
+            Self::Insert => "insert",
+            Self::Search => "search",
+            Self::Command => "command",
+            Self::Picker => "picker",
+            Self::Text => "text",
+        }
+    }
+}
+
+impl From<crate::document::Mode> for InputContext {
+    fn from(mode: crate::document::Mode) -> Self {
+        match mode {
+            crate::document::Mode::Normal => Self::Normal,
+            crate::document::Mode::Select => Self::Select,
+            crate::document::Mode::Insert => Self::Insert,
+        }
+    }
+}
+
 #[derive(Debug, PartialOrd, PartialEq, Eq, Clone, Hash)]
 pub enum Event {
     FocusGained,

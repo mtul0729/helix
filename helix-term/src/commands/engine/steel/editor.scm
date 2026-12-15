@@ -20,6 +20,7 @@
 ;; * 'post-command
 ;; * 'terminal-focus-gained
 ;; * 'terminal-focus-lost
+;; * 'input-context-changed
 ;; * 'document-focus-lost
 ;; * 'selection-did-change
 ;; * 'document-opened
@@ -74,6 +75,18 @@
 ;; ```scheme
 ;; (register-hook 'terminal-focus-lost
 ;;                (lambda () (log::info! "terminal focus lost")))
+;; ```
+;;
+;; ## input-context-changed
+;;
+;; Expects a function with two string arguments: the old and new input contexts.
+;; The possible contexts are `"normal"`, `"select"`, `"insert"`, `"search"`,
+;; `"command"`, `"picker"`, and `"text"`.
+;;
+;; ```scheme
+;; (register-hook 'input-context-changed
+;;                (lambda (old-context new-context)
+;;                  (log::info! new-context)))
 ;; ```
 ;;
 ;; ## document-focus-lost
@@ -144,6 +157,18 @@
 ;;```
 ;;
 (define editor-mode helix.editor-mode)
+
+(provide editor-input-context)
+;;@doc
+;;
+;;Get the current semantic text input context. Returns one of `"normal"`,
+;;`"select"`, `"insert"`, `"search"`, `"command"`, `"picker"`, or `"text"`.
+;;
+;;```scheme
+;;(editor-input-context) -> String?
+;;```
+;;
+(define editor-input-context helix.editor-input-context)
 
 (provide cx->themes)
 ;;@doc

@@ -49,6 +49,7 @@ pub struct Prompt {
     pub doc_fn: DocFn,
     next_char_handler: Option<PromptCharHandler>,
     language: Option<(&'static str, Arc<ArcSwap<syntax::Loader>>)>,
+    input_context: helix_view::input::InputContext,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -105,6 +106,7 @@ impl Prompt {
             doc_fn: Box::new(|_| None),
             next_char_handler: None,
             language: None,
+            input_context: helix_view::input::InputContext::Text,
         }
     }
 
@@ -132,6 +134,11 @@ impl Prompt {
         loader: Arc<ArcSwap<syntax::Loader>>,
     ) -> Self {
         self.language = Some((language, loader));
+        self
+    }
+
+    pub fn with_input_context(mut self, input_context: helix_view::input::InputContext) -> Self {
+        self.input_context = input_context;
         self
     }
 
@@ -605,6 +612,10 @@ impl Prompt {
 }
 
 impl Component for Prompt {
+    fn input_context(&self) -> Option<helix_view::input::InputContext> {
+        Some(self.input_context)
+    }
+
     fn handle_event(&mut self, event: &Event, cx: &mut Context) -> EventResult {
         let event = match event {
             Event::Paste(data) => {

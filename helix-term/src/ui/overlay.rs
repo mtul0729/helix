@@ -43,6 +43,10 @@ fn clip_rect_relative(rect: Rect, percent_horizontal: u8, percent_vertical: u8) 
 }
 
 impl<T: Component + 'static> Component for Overlay<T> {
+    fn input_context(&self) -> Option<helix_view::input::InputContext> {
+        self.content.input_context()
+    }
+
     fn render(&mut self, area: Rect, frame: &mut Buffer, ctx: &mut Context) {
         let dimensions = (self.calc_child_size)(area);
         self.content.render(dimensions, frame, ctx)
