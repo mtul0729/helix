@@ -7022,17 +7022,45 @@ fn extend_to_word(cx: &mut Context) {
     jump_to_word(cx, Movement::Extend)
 }
 
+fn jump_label_overlays(text: RopeSlice, range: Range, label: [char; 2]) -> Vec<Overlay> {
+    let mut overlays = Vec::with_capacity(label.len());
+    let mut label = label.into_iter();
+    let mut next_label = label.next();
+    let mut char_idx = range.from();
+
+    while next_label.is_some() && char_idx < range.to() {
+        let next_char_idx = next_grapheme_boundary(text, char_idx);
+        let width = graphemes::grapheme_width(&text.slice(char_idx..next_char_idx).to_string());
+        let mut replacement = Tendril::new();
+        let mut used_width = 0;
+
+        while let Some(ch) = next_label {
+            let char_width = graphemes::grapheme_width(&ch.to_string());
+            if used_width + char_width > width {
+                break;
+            }
+            replacement.push(ch);
+            used_width += char_width;
+            next_label = label.next();
+        }
+        while used_width < width {
+            replacement.push(' ');
+            used_width += 1;
+        }
+
+        overlays.push(Overlay::new(char_idx, replacement));
+        char_idx = next_char_idx;
+    }
+
+    overlays
+}
+
 fn jump_to_label(cx: &mut Context, labels: Vec<Range>, behaviour: Movement) {
     let doc = doc!(cx.editor);
     let alphabet = &cx.editor.config().jump_label_alphabet;
     if labels.is_empty() {
         return;
     }
-    let alphabet_char = |i| {
-        let mut res = Tendril::new();
-        res.push(alphabet[i]);
-        res
-    };
 
     // Add label for each jump candidate to the View as virtual text.
     let text = doc.text().slice(..);
@@ -7040,13 +7068,14 @@ fn jump_to_label(cx: &mut Context, labels: Vec<Range>, behaviour: Movement) {
         .iter()
         .enumerate()
         .flat_map(|(i, range)| {
-            [
-                Overlay::new(range.from(), alphabet_char(i / alphabet.len())),
-                Overlay::new(
-                    graphemes::next_grapheme_boundary(text, range.from()),
-                    alphabet_char(i % alphabet.len()),
-                ),
-            ]
+            jump_label_overlays(
+                text,
+                *range,
+                [
+                    alphabet[i / alphabet.len()],
+                    alphabet[i % alphabet.len()],
+                ],
+            )
         })
         .collect();
     overlays.sort_unstable_by_key(|overlay| overlay.char_idx);
@@ -7240,5 +7269,43 @@ fn lsp_or_syntax_workspace_symbol_picker(cx: &mut Context) {
         lsp::workspace_symbol_picker(cx);
     } else {
         syntax_workspace_symbol_picker(cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{jump_label_overlays, Overlay, Range, Rope};
+
+    fn rendered_label_overlays(text: &str, label: [char; 2]) -> Vec<(usize, String)> {
+        let text = Rope::from_str(text);
+        let range = Range::new(0, text.len_chars());
+        jump_label_overlays(text.slice(..), range, label)
+            .into_iter()
+            .map(|overlay| (overlay.char_idx, overlay.grapheme.to_string()))
+            .collect::<Vec<_>>()
+    }
+
+    #[test]
+    fn jump_label_fits_inside_wide_grapheme() {
+        assert_eq!(
+            rendered_label_overlays("不到上游", ['a', 'z']),
+            vec![(0, "az".to_string())]
+        );
+    }
+
+    #[test]
+    fn jump_label_spans_narrow_graphemes() {
+        assert_eq!(
+            rendered_label_overlays("foobar", ['a', 'z']),
+            vec![(0, "a".to_string()), (1, "z".to_string())]
+        );
+    }
+
+    #[test]
+    fn jump_label_pads_when_grapheme_widths_differ() {
+        assert_eq!(
+            rendered_label_overlays("a不到", ['a', 'z']),
+            vec![(0, "a".to_string()), (1, "z ".to_string())]
+        );
     }
 }

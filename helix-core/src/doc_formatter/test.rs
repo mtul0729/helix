@@ -162,6 +162,14 @@ fn overlay() {
     );
 }
 
+#[test]
+fn multigrapheme_overlay_preserves_width() {
+    assert_eq!(
+        overlay_text("不到上游", 0, false, &[Overlay::new(0, "az")]),
+        "az到上游 "
+    );
+}
+
 fn annotate_text(text: &str, softwrap: bool, annotations: &[InlineAnnotation]) -> String {
     DocumentFormatter::new_at_prev_checkpoint(
         text.into(),

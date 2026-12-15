@@ -27,12 +27,13 @@ impl InlineAnnotation {
 }
 
 /// Represents a **single Grapheme** that is part of the document
-/// that start at `char_idx` that will be replaced with
-/// a different `grapheme`.
-/// If `grapheme` contains multiple graphemes the text
-/// will render incorrectly.
-/// If you want to overlay multiple graphemes simply
-/// use multiple `Overlays`.
+/// that starts at `char_idx` that will be replaced with
+/// a different display string.
+///
+/// The replacement is rendered atomically and may contain multiple graphemes,
+/// for example a two-character jump label. Its display width should match the
+/// replaced grapheme to preserve the layout of the rest of the line. If you
+/// want to overlay multiple document graphemes, use multiple `Overlays`.
 ///
 /// # Examples
 ///
@@ -61,8 +62,6 @@ impl InlineAnnotation {
 /// // overlay is not aligned at grapheme boundary
 /// Overlay::new(3, "x");
 ///
-/// // overlay contains multiple graphemes
-/// Overlay::new(0, "xy");
 /// ```
 #[derive(Debug, Clone)]
 pub struct Overlay {
