@@ -32,6 +32,7 @@ pub mod text_annotations;
 pub mod textobject;
 mod transaction;
 pub mod uri;
+mod word_boundaries;
 pub mod wrap;
 
 pub mod extensions;

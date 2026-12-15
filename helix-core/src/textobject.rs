@@ -7,12 +7,14 @@ use crate::graphemes::{next_grapheme_boundary, prev_grapheme_boundary};
 use crate::line_ending::rope_is_line_ending;
 use crate::movement::Direction;
 use crate::syntax;
+use crate::word_boundaries::DictionaryWordBoundaries;
 use crate::Range;
 use crate::{surround, Syntax};
 
 fn find_word_boundary(slice: RopeSlice, mut pos: usize, direction: Direction, long: bool) -> usize {
     use CharCategory::{Eol, Whitespace};
 
+    let mut dictionary_boundaries = DictionaryWordBoundaries::new(slice);
     let iter = match direction {
         Direction::Forward => slice.chars_at(pos),
         Direction::Backward => {
@@ -30,6 +32,10 @@ fn find_word_boundary(slice: RopeSlice, mut pos: usize, direction: Direction, lo
     };
 
     for ch in iter {
+        if !long && pos != 0 && pos != slice.len_chars() && dictionary_boundaries.is_boundary(pos) {
+            return pos;
+        }
+
         match categorize_char(ch) {
             Eol | Whitespace => return pos,
             category => {
@@ -299,6 +305,22 @@ mod test {
 
     use crate::Range;
     use ropey::Rope;
+
+    #[test]
+    fn textobject_word_uses_dictionary_boundaries() {
+        let text = Rope::from("中文分词需要词典");
+        let slice = text.slice(..);
+
+        let range = textobject_word(slice, Range::new(1, 2), TextObject::Inside, 1, false);
+
+        assert_eq!(range, Range::new(0, 2));
+
+        let range = textobject_word(slice, Range::new(2, 3), TextObject::Inside, 1, false);
+        assert_eq!(range, Range::new(2, 4));
+
+        let range = textobject_word(slice, Range::new(5, 6), TextObject::Inside, 1, false);
+        assert_eq!(range, Range::new(4, 6));
+    }
 
     #[test]
     fn test_textobject_word() {

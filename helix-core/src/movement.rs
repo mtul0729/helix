@@ -16,7 +16,9 @@ use crate::{
     text_annotations::TextAnnotations,
     textobject::TextObject,
     tree_sitter::Node,
-    visual_offset_from_block, Range, RopeSlice, Selection, Syntax,
+    visual_offset_from_block,
+    word_boundaries::DictionaryWordBoundaries,
+    Range, RopeSlice, Selection, Syntax,
 };
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -251,8 +253,14 @@ fn word_move(slice: RopeSlice, range: Range, count: usize, target: WordMotionTar
 
     // Do the main work.
     let mut range = start_range;
+    let mut dictionary_boundaries = DictionaryWordBoundaries::new(slice);
     for _ in 0..count {
-        let next_range = slice.chars_at(range.head).range_to_target(target, range);
+        let next_range =
+            slice
+                .chars_at(range.head)
+                .range_to_target_with_boundary(target, range, &mut |pos| {
+                    dictionary_boundaries.is_boundary(pos)
+                });
         if range == next_range {
             break;
         }
@@ -411,13 +419,32 @@ pub enum WordMotionTarget {
 
 pub trait CharHelpers {
     fn range_to_target(&mut self, target: WordMotionTarget, origin: Range) -> Range;
+
+    fn range_to_target_with_boundary(
+        &mut self,
+        target: WordMotionTarget,
+        origin: Range,
+        dictionary_boundary: &mut dyn FnMut(usize) -> bool,
+    ) -> Range {
+        let _ = dictionary_boundary;
+        self.range_to_target(target, origin)
+    }
 }
 
 impl CharHelpers for Chars<'_> {
+    fn range_to_target(&mut self, target: WordMotionTarget, origin: Range) -> Range {
+        self.range_to_target_with_boundary(target, origin, &mut |_| false)
+    }
+
     /// Note: this only changes the anchor of the range if the head is effectively
     /// starting on a boundary (either directly or after skipping newline characters).
     /// Any other changes to the anchor should be handled by the calling code.
-    fn range_to_target(&mut self, target: WordMotionTarget, origin: Range) -> Range {
+    fn range_to_target_with_boundary(
+        &mut self,
+        target: WordMotionTarget,
+        origin: Range,
+        dictionary_boundary: &mut dyn FnMut(usize) -> bool,
+    ) -> Range {
         let is_prev = matches!(
             target,
             WordMotionTarget::PrevWordStart
@@ -469,7 +496,13 @@ impl CharHelpers for Chars<'_> {
         let head_start = head;
         #[allow(clippy::while_let_on_iterator)] // Clippy's suggestion to fix doesn't work here.
         while let Some(next_ch) = self.next() {
-            if prev_ch.is_none() || reached_target(target, prev_ch.unwrap(), next_ch) {
+            let word_boundary = prev_ch.is_some_and(|prev_ch| {
+                is_word_boundary(prev_ch, next_ch)
+                    || (uses_dictionary_boundary(target) && dictionary_boundary(head))
+            });
+
+            if prev_ch.is_none() || reached_target(target, prev_ch.unwrap(), next_ch, word_boundary)
+            {
                 if head == head_start {
                     anchor = head;
                 } else {
@@ -491,6 +524,16 @@ impl CharHelpers for Chars<'_> {
 
 fn is_word_boundary(a: char, b: char) -> bool {
     categorize_char(a) != categorize_char(b)
+}
+
+fn uses_dictionary_boundary(target: WordMotionTarget) -> bool {
+    matches!(
+        target,
+        WordMotionTarget::NextWordStart
+            | WordMotionTarget::NextWordEnd
+            | WordMotionTarget::PrevWordStart
+            | WordMotionTarget::PrevWordEnd
+    )
 }
 
 fn is_long_word_boundary(a: char, b: char) -> bool {
@@ -521,15 +564,18 @@ fn is_sub_word_boundary(a: char, b: char, dir: Direction) -> bool {
     }
 }
 
-fn reached_target(target: WordMotionTarget, prev_ch: char, next_ch: char) -> bool {
+fn reached_target(
+    target: WordMotionTarget,
+    prev_ch: char,
+    next_ch: char,
+    word_boundary: bool,
+) -> bool {
     match target {
         WordMotionTarget::NextWordStart | WordMotionTarget::PrevWordEnd => {
-            is_word_boundary(prev_ch, next_ch)
-                && (char_is_line_ending(next_ch) || !next_ch.is_whitespace())
+            word_boundary && (char_is_line_ending(next_ch) || !next_ch.is_whitespace())
         }
         WordMotionTarget::NextWordEnd | WordMotionTarget::PrevWordStart => {
-            is_word_boundary(prev_ch, next_ch)
-                && (!prev_ch.is_whitespace() || char_is_line_ending(next_ch))
+            word_boundary && (!prev_ch.is_whitespace() || char_is_line_ending(next_ch))
         }
         WordMotionTarget::NextLongWordStart | WordMotionTarget::PrevLongWordEnd => {
             is_long_word_boundary(prev_ch, next_ch)
@@ -992,6 +1038,31 @@ mod test {
     #[should_panic]
     fn nonsensical_ranges_panic_on_backwards_movement_attempt_in_debug_mode() {
         move_prev_word_start(Rope::from("Sample").slice(..), Range::point(99999999), 1);
+    }
+
+    #[test]
+    fn chinese_word_movement_uses_dictionary_boundaries() {
+        let text = Rope::from("中文分词需要词典");
+        let slice = text.slice(..);
+
+        let next = move_next_word_start(slice, Range::point(0), 1);
+        assert_eq!(next.head, 2);
+
+        let end = move_next_word_end(slice, Range::point(0), 1);
+        assert_eq!(end.head, 2);
+
+        let prev = move_prev_word_start(slice, Range::point(4), 1);
+        assert_eq!(prev.head, 2);
+    }
+
+    #[test]
+    fn chinese_word_movement_handles_counts_mid_word_starts_and_punctuation() {
+        let text = Rope::from("中文，分词需要词典");
+        let slice = text.slice(..);
+
+        assert_eq!(move_next_word_start(slice, Range::new(0, 0), 3).head, 5);
+        assert_eq!(move_next_word_start(slice, Range::point(1), 1).head, 2);
+        assert_eq!(move_prev_word_start(slice, Range::point(9), 3).head, 3);
     }
 
     #[test]
