@@ -136,6 +136,28 @@ fn overlay_text(text: &str, char_pos: usize, softwrap: bool, overlays: &[Overlay
     .collect_to_str()
 }
 
+fn overlay_metrics(
+    text: &str,
+    softwrap: bool,
+    viewport_width: u16,
+    overlays: &[Overlay],
+) -> Vec<(String, usize, usize, usize)> {
+    let mut text_fmt = TextFormat::new_test(softwrap);
+    text_fmt.viewport_width = viewport_width;
+    let mut annotations = TextAnnotations::default();
+    annotations.add_overlay(overlays, None);
+    DocumentFormatter::new_at_prev_checkpoint(text.into(), &text_fmt, &annotations, 0)
+        .map(|grapheme| {
+            (
+                grapheme.raw.to_string(),
+                grapheme.width(),
+                grapheme.visual_pos.row,
+                grapheme.visual_pos.col,
+            )
+        })
+        .collect()
+}
+
 #[test]
 fn overlay() {
     assert_eq!(
@@ -167,6 +189,58 @@ fn multigrapheme_overlay_preserves_width() {
     assert_eq!(
         overlay_text("不到上游", 0, false, &[Overlay::new(0, "az")]),
         "az到上游 "
+    );
+}
+
+#[test]
+fn pinned_overlay_width_controls_layout() {
+    assert_eq!(
+        overlay_metrics(
+            "不到上游",
+            false,
+            17,
+            &[Overlay::new(0, "az").with_width(2)]
+        ),
+        vec![
+            ("az".to_string(), 2, 0, 0),
+            ("到".to_string(), 2, 0, 2),
+            ("上".to_string(), 2, 0, 4),
+            ("游".to_string(), 2, 0, 6),
+            (" ".to_string(), 1, 0, 8),
+        ]
+    );
+    assert_eq!(
+        overlay_metrics(
+            "a不到",
+            false,
+            17,
+            &[
+                Overlay::new(0, "a").with_width(1),
+                Overlay::new(1, "z ").with_width(2),
+            ]
+        ),
+        vec![
+            ("a".to_string(), 1, 0, 0),
+            ("z ".to_string(), 2, 0, 1),
+            ("到".to_string(), 2, 0, 3),
+            (" ".to_string(), 1, 0, 5),
+        ]
+    );
+}
+
+#[test]
+fn pinned_overlay_width_controls_softwrap() {
+    assert_eq!(
+        overlay_metrics("不到 到", true, 6, &[Overlay::new(0, "az").with_width(2)]),
+        vec![
+            ("az".to_string(), 2, 0, 0),
+            ("到".to_string(), 2, 0, 2),
+            (" ".to_string(), 1, 0, 4),
+            (".".to_string(), 1, 1, 0),
+            ("到".to_string(), 2, 1, 1),
+            ("到".to_string(), 2, 1, 3),
+            (" ".to_string(), 1, 1, 5),
+        ]
     );
 }
 

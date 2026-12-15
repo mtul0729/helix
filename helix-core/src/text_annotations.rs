@@ -32,8 +32,10 @@ impl InlineAnnotation {
 ///
 /// The replacement is rendered atomically and may contain multiple graphemes,
 /// for example a two-character jump label. Its display width should match the
-/// replaced grapheme to preserve the layout of the rest of the line. If you
-/// want to overlay multiple document graphemes, use multiple `Overlays`.
+/// replaced grapheme to preserve the layout of the rest of the line. Use
+/// [`Overlay::with_width`] when the replacement text's width cannot be inferred
+/// from its first character. If you want to overlay multiple document
+/// graphemes, use multiple `Overlays`.
 ///
 /// # Examples
 ///
@@ -67,6 +69,7 @@ impl InlineAnnotation {
 pub struct Overlay {
     pub char_idx: usize,
     pub grapheme: Tendril,
+    pub display_width: Option<usize>,
 }
 
 impl Overlay {
@@ -74,7 +77,14 @@ impl Overlay {
         Self {
             char_idx,
             grapheme: grapheme.into(),
+            display_width: None,
         }
+    }
+
+    /// Override the number of terminal columns occupied by this overlay.
+    pub fn with_width(mut self, width: usize) -> Self {
+        self.display_width = Some(width);
+        self
     }
 }
 

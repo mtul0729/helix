@@ -7048,7 +7048,7 @@ fn jump_label_overlays(text: RopeSlice, range: Range, label: [char; 2]) -> Vec<O
             used_width += 1;
         }
 
-        overlays.push(Overlay::new(char_idx, replacement));
+        overlays.push(Overlay::new(char_idx, replacement).with_width(width));
         char_idx = next_char_idx;
     }
 
@@ -7071,10 +7071,7 @@ fn jump_to_label(cx: &mut Context, labels: Vec<Range>, behaviour: Movement) {
             jump_label_overlays(
                 text,
                 *range,
-                [
-                    alphabet[i / alphabet.len()],
-                    alphabet[i % alphabet.len()],
-                ],
+                [alphabet[i / alphabet.len()], alphabet[i % alphabet.len()]],
             )
         })
         .collect();
@@ -7276,12 +7273,21 @@ fn lsp_or_syntax_workspace_symbol_picker(cx: &mut Context) {
 mod tests {
     use super::{jump_label_overlays, Range, Rope};
 
-    fn rendered_label_overlays(text: &str, label: [char; 2]) -> Vec<(usize, String)> {
+    fn rendered_label_overlays(
+        text: &str,
+        label: [char; 2],
+    ) -> Vec<(usize, String, Option<usize>)> {
         let text = Rope::from_str(text);
         let range = Range::new(0, text.len_chars());
         jump_label_overlays(text.slice(..), range, label)
             .into_iter()
-            .map(|overlay| (overlay.char_idx, overlay.grapheme.to_string()))
+            .map(|overlay| {
+                (
+                    overlay.char_idx,
+                    overlay.grapheme.to_string(),
+                    overlay.display_width,
+                )
+            })
             .collect::<Vec<_>>()
     }
 
@@ -7289,7 +7295,7 @@ mod tests {
     fn jump_label_fits_inside_wide_grapheme() {
         assert_eq!(
             rendered_label_overlays("不到上游", ['a', 'z']),
-            vec![(0, "az".to_string())]
+            vec![(0, "az".to_string(), Some(2))]
         );
     }
 
@@ -7297,7 +7303,7 @@ mod tests {
     fn jump_label_spans_narrow_graphemes() {
         assert_eq!(
             rendered_label_overlays("foobar", ['a', 'z']),
-            vec![(0, "a".to_string()), (1, "z".to_string())]
+            vec![(0, "a".to_string(), Some(1)), (1, "z".to_string(), Some(1))]
         );
     }
 
@@ -7305,7 +7311,10 @@ mod tests {
     fn jump_label_pads_when_grapheme_widths_differ() {
         assert_eq!(
             rendered_label_overlays("a不到", ['a', 'z']),
-            vec![(0, "a".to_string()), (1, "z ".to_string())]
+            vec![
+                (0, "a".to_string(), Some(1)),
+                (1, "z ".to_string(), Some(2))
+            ]
         );
     }
 }

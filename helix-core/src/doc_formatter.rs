@@ -63,6 +63,7 @@ pub struct FormattedGrapheme<'a> {
     pub raw: Grapheme<'a>,
     pub source: GraphemeSource,
     pub visual_pos: Position,
+    width_override: Option<usize>,
     /// Document line at the start of the grapheme
     pub line_idx: usize,
     /// Document char position at the start of the grapheme
@@ -83,7 +84,7 @@ impl FormattedGrapheme<'_> {
     }
 
     pub fn width(&self) -> usize {
-        self.raw.width()
+        self.width_override.unwrap_or_else(|| self.raw.width())
     }
 
     pub fn is_word_boundary(&self) -> bool {
@@ -95,6 +96,7 @@ impl FormattedGrapheme<'_> {
 struct GraphemeWithSource<'a> {
     grapheme: Grapheme<'a>,
     source: GraphemeSource,
+    width_override: Option<usize>,
 }
 
 impl<'a> GraphemeWithSource<'a> {
@@ -107,12 +109,14 @@ impl<'a> GraphemeWithSource<'a> {
         GraphemeWithSource {
             grapheme: Grapheme::new(g, visual_x, tab_width),
             source,
+            width_override: None,
         }
     }
     fn placeholder() -> Self {
         GraphemeWithSource {
             grapheme: Grapheme::Other { g: " ".into() },
             source: GraphemeSource::Document { codepoints: 0 },
+            width_override: None,
         }
     }
 
@@ -133,7 +137,7 @@ impl<'a> GraphemeWithSource<'a> {
     }
 
     fn width(&self) -> usize {
-        self.grapheme.width()
+        self.width_override.unwrap_or_else(|| self.grapheme.width())
     }
 
     fn is_word_boundary(&self) -> bool {
@@ -259,19 +263,27 @@ impl<'t> DocumentFormatter<'t> {
     }
 
     fn advance_grapheme(&mut self, col: usize, char_pos: usize) -> Option<GraphemeWithSource<'t>> {
-        let (grapheme, source) =
+        let (grapheme, source, width_override) =
             if let Some((grapheme, highlight)) = self.next_inline_annotation_grapheme(char_pos) {
-                (grapheme.into(), GraphemeSource::VirtualText { highlight })
+                (
+                    grapheme.into(),
+                    GraphemeSource::VirtualText { highlight },
+                    None,
+                )
             } else if let Some(grapheme) = self.graphemes.next() {
                 let codepoints = grapheme.len_chars() as u32;
 
                 let overlay = self.annotations.overlay_at(char_pos);
-                let grapheme = match overlay {
-                    Some((overlay, _)) => overlay.grapheme.as_str().into(),
-                    None => Cow::from(grapheme).into(),
+                let (grapheme, width_override) = match overlay {
+                    Some((overlay, _)) => (overlay.grapheme.as_str().into(), overlay.display_width),
+                    None => (Cow::from(grapheme).into(), None),
                 };
 
-                (grapheme, GraphemeSource::Document { codepoints })
+                (
+                    grapheme,
+                    GraphemeSource::Document { codepoints },
+                    width_override,
+                )
             } else {
                 if self.exhausted {
                     return None;
@@ -282,10 +294,12 @@ impl<'t> DocumentFormatter<'t> {
                 return Some(GraphemeWithSource {
                     grapheme: Grapheme::Other { g: " ".into() },
                     source: GraphemeSource::Document { codepoints: 0 },
+                    width_override: None,
                 });
             };
 
-        let grapheme = GraphemeWithSource::new(grapheme, col, self.text_fmt.tab_width, source);
+        let mut grapheme = GraphemeWithSource::new(grapheme, col, self.text_fmt.tab_width, source);
+        grapheme.width_override = width_override;
 
         Some(grapheme)
     }
@@ -452,6 +466,7 @@ impl<'t> Iterator for DocumentFormatter<'t> {
             raw: grapheme.grapheme,
             source: grapheme.source,
             visual_pos: self.visual_pos,
+            width_override: grapheme.width_override,
             line_idx: self.line_pos,
             char_idx: self.char_pos,
         };
