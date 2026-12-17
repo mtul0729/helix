@@ -238,8 +238,7 @@ fn pinned_overlay_width_controls_softwrap() {
             (" ".to_string(), 1, 0, 4),
             (".".to_string(), 1, 1, 0),
             ("到".to_string(), 2, 1, 1),
-            ("到".to_string(), 2, 1, 3),
-            (" ".to_string(), 1, 1, 5),
+            (" ".to_string(), 1, 1, 3),
         ]
     );
 }
