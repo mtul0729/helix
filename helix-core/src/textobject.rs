@@ -11,10 +11,15 @@ use crate::word_boundaries::DictionaryWordBoundaries;
 use crate::Range;
 use crate::{surround, Syntax};
 
-fn find_word_boundary(slice: RopeSlice, mut pos: usize, direction: Direction, long: bool) -> usize {
+fn find_word_boundary(
+    slice: RopeSlice,
+    mut pos: usize,
+    direction: Direction,
+    long: bool,
+    dictionary_boundaries: &mut DictionaryWordBoundaries<'_>,
+) -> usize {
     use CharCategory::{Eol, Whitespace};
 
-    let mut dictionary_boundaries = DictionaryWordBoundaries::new(slice);
     let iter = match direction {
         Direction::Forward => slice.chars_at(pos),
         Direction::Backward => {
@@ -82,11 +87,24 @@ pub fn textobject_word(
     long: bool,
 ) -> Range {
     let pos = range.cursor(slice);
+    let mut dictionary_boundaries = DictionaryWordBoundaries::new(slice);
 
-    let word_start = find_word_boundary(slice, pos, Direction::Backward, long);
+    let word_start = find_word_boundary(
+        slice,
+        pos,
+        Direction::Backward,
+        long,
+        &mut dictionary_boundaries,
+    );
     let word_end = match slice.get_char(pos).map(categorize_char) {
         None | Some(CharCategory::Whitespace | CharCategory::Eol) => pos,
-        _ => find_word_boundary(slice, pos + 1, Direction::Forward, long),
+        _ => find_word_boundary(
+            slice,
+            pos + 1,
+            Direction::Forward,
+            long,
+            &mut dictionary_boundaries,
+        ),
     };
 
     // Special case.
