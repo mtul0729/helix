@@ -332,3 +332,38 @@ impl dyn AnyComponent {
         self.as_any().is::<T>()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use helix_view::input::InputContext;
+
+    struct ContextComponent(Option<InputContext>);
+
+    impl Component for ContextComponent {
+        fn render(
+            &mut self,
+            _area: helix_view::graphics::Rect,
+            _frame: &mut tui::buffer::Buffer,
+            _ctx: &mut super::Context,
+        ) {
+        }
+
+        fn input_context(&self) -> Option<InputContext> {
+            self.0
+        }
+    }
+
+    #[test]
+    fn input_context_uses_the_highest_component_that_provides_one() {
+        let mut compositor = Compositor::new(helix_view::graphics::Rect::default());
+        assert_eq!(compositor.input_context(), None);
+
+        compositor.push(Box::new(ContextComponent(Some(InputContext::Insert))));
+        compositor.push(Box::new(ContextComponent(None)));
+        assert_eq!(compositor.input_context(), Some(InputContext::Insert));
+
+        compositor.push(Box::new(ContextComponent(Some(InputContext::Search))));
+        assert_eq!(compositor.input_context(), Some(InputContext::Search));
+    }
+}

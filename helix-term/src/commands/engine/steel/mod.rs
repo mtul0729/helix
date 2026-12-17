@@ -3380,6 +3380,10 @@ impl BoxDynComponent {
 }
 
 impl Component for BoxDynComponent {
+    fn input_context(&self) -> Option<helix_view::input::InputContext> {
+        self.inner.input_context()
+    }
+
     fn handle_event(
         &mut self,
         _event: &helix_view::input::Event,
@@ -5734,4 +5738,32 @@ pub fn insert_string(cx: &mut Context, string: SteelString) {
         indent,
     );
     doc.apply(&transaction, view.id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use helix_view::input::InputContext;
+
+    struct ContextComponent(InputContext);
+
+    impl Component for ContextComponent {
+        fn render(
+            &mut self,
+            _area: helix_view::graphics::Rect,
+            _frame: &mut tui::buffer::Buffer,
+            _ctx: &mut compositor::Context,
+        ) {
+        }
+
+        fn input_context(&self) -> Option<InputContext> {
+            Some(self.0)
+        }
+    }
+
+    #[test]
+    fn box_dyn_component_forwards_input_context() {
+        let component = BoxDynComponent::new(Box::new(ContextComponent(InputContext::Picker)));
+        assert_eq!(component.input_context(), Some(InputContext::Picker));
+    }
 }
