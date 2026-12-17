@@ -279,6 +279,7 @@ fn annotation_and_overlay() {
     let overlay = [Overlay {
         char_idx: 0,
         grapheme: "\t".into(),
+        display_width: None,
     }];
     assert_eq!(
         DocumentFormatter::new_at_prev_checkpoint(
