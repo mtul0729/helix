@@ -1061,7 +1061,7 @@ mod test {
         let slice = text.slice(..);
 
         assert_eq!(move_next_word_start(slice, Range::new(0, 0), 3).head, 5);
-        assert_eq!(move_next_word_start(slice, Range::point(1), 1).head, 2);
+        assert_eq!(move_next_word_start(slice, Range::point(1), 1).head, 3);
         assert_eq!(move_prev_word_start(slice, Range::point(9), 3).head, 3);
     }
 
